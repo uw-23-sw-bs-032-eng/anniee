@@ -1,0 +1,310 @@
+# Student Management System (Sample Project for Static Analysis and CI/CD)
+# This project is intentionally written with many functions and structures
+# to provide a large codebase suitable for SonarQube analysis.
+
+import json
+import os
+from datetime import datetime
+
+DATA_FILE = "students_data.json"
+
+
+class Student:
+    def __init__(self, student_id, name, age, department, cgpa):
+        self.student_id = student_id
+        self.name = name
+        self.age = age
+        self.department = department
+        self.cgpa = cgpa
+        self.created_at = str(datetime.now())
+
+    def to_dict(self):
+        return {
+            "student_id": self.student_id,
+            "name": self.name,
+            "age": self.age,
+            "department": self.department,
+            "cgpa": self.cgpa,
+            "created_at": self.created_at
+        }
+
+
+class StudentManager:
+    def __init__(self):
+        self.students = []
+        self.load_students()
+
+    def load_students(self):
+        if os.path.exists(DATA_FILE):
+            try:
+                with open(DATA_FILE, 'r') as file:
+                    data = json.load(file)
+                    for item in data:
+                        student = Student(
+                            item['student_id'],
+                            item['name'],
+                            item['age'],
+                            item['department'],
+                            item['cgpa']
+                        )
+                        self.students.append(student)
+            except Exception as e:
+                print("Error loading students:", e)
+
+    def save_students(self):
+        try:
+            with open(DATA_FILE, 'w') as file:
+                json.dump([s.to_dict() for s in self.students], file, indent=4)
+        except Exception as e:
+            print("Error saving students:", e)
+
+    def add_student(self, student):
+        self.students.append(student)
+        self.save_students()
+
+    def get_student_by_id(self, student_id):
+        for student in self.students:
+            if student.student_id == student_id:
+                return student
+        return None
+
+    def delete_student(self, student_id):
+        student = self.get_student_by_id(student_id)
+        if student:
+            self.students.remove(student)
+            self.save_students()
+            return True
+        return False
+
+    def update_student(self, student_id, name=None, age=None, department=None, cgpa=None):
+        student = self.get_student_by_id(student_id)
+        if not student:
+            return False
+        if name:
+            student.name = name
+        if age:
+            student.age = age
+        if department:
+            student.department = department
+        if cgpa:
+            student.cgpa = cgpa
+        self.save_students()
+        return True
+
+    def list_students(self):
+        return self.students
+
+    def filter_by_department(self, dept):
+        return [s for s in self.students if s.department.lower() == dept.lower()]
+
+    def filter_by_cgpa(self, min_cgpa):
+        return [s for s in self.students if float(s.cgpa) >= float(min_cgpa)]
+
+
+# Utility Functions
+
+def validate_student_id(student_id):
+    return student_id.isdigit() and len(student_id) >= 3
+
+
+def validate_name(name):
+    return len(name.strip()) > 2
+
+
+def validate_age(age):
+    try:
+        age = int(age)
+        return 15 <= age <= 60
+    except:
+        return False
+
+
+def validate_cgpa(cgpa):
+    try:
+        cgpa = float(cgpa)
+        return 0.0 <= cgpa <= 4.0
+    except:
+        return False
+
+
+def display_student(student):
+    print("----------------------------")
+    print(f"ID: {student.student_id}")
+    print(f"Name: {student.name}")
+    print(f"Age: {student.age}")
+    print(f"Department: {student.department}")
+    print(f"CGPA: {student.cgpa}")
+    print("----------------------------")
+
+
+def display_all_students(students):
+    if not students:
+        print("No students found.")
+        return
+    for student in students:
+        display_student(student)
+
+
+# CLI Interface
+
+def add_student_cli(manager):
+    student_id = input("Enter Student ID: ")
+    if not validate_student_id(student_id):
+        print("Invalid Student ID")
+        return
+
+    name = input("Enter Name: ")
+    if not validate_name(name):
+        print("Invalid Name")
+        return
+
+    age = input("Enter Age: ")
+    if not validate_age(age):
+        print("Invalid Age")
+        return
+
+    dept = input("Enter Department: ")
+
+    cgpa = input("Enter CGPA: ")
+    if not validate_cgpa(cgpa):
+        print("Invalid CGPA")
+        return
+
+    student = Student(student_id, name, int(age), dept, float(cgpa))
+    manager.add_student(student)
+    print("Student Added Successfully")
+
+
+def delete_student_cli(manager):
+    student_id = input("Enter Student ID to delete: ")
+    if manager.delete_student(student_id):
+        print("Deleted Successfully")
+    else:
+        print("Student Not Found")
+
+
+def update_student_cli(manager):
+    student_id = input("Enter Student ID to update: ")
+    student = manager.get_student_by_id(student_id)
+    if not student:
+        print("Student Not Found")
+        return
+
+    name = input("Enter New Name (Leave blank to skip): ")
+    age = input("Enter New Age (Leave blank to skip): ")
+    dept = input("Enter New Department (Leave blank to skip): ")
+    cgpa = input("Enter New CGPA (Leave blank to skip): ")
+
+    manager.update_student(student_id, name or None, age or None, dept or None, cgpa or None)
+    print("Student Updated Successfully")
+
+
+def search_student_cli(manager):
+    student_id = input("Enter Student ID to search: ")
+    student = manager.get_student_by_id(student_id)
+    if student:
+        display_student(student)
+    else:
+        print("Student Not Found")
+
+
+def filter_department_cli(manager):
+    dept = input("Enter Department: ")
+    results = manager.filter_by_department(dept)
+    display_all_students(results)
+
+
+def filter_cgpa_cli(manager):
+    cgpa = input("Enter Minimum CGPA: ")
+    results = manager.filter_by_cgpa(cgpa)
+    display_all_students(results)
+
+
+# Extra Functions to Increase Code Size (For Static Analysis Practice)
+
+def generate_dummy_students(manager, count=20):
+    for i in range(count):
+        sid = str(1000 + i)
+        student = Student(sid, f"Student{i}", 20 + (i % 5), "CS", 3.0 + (i % 10) * 0.1)
+        manager.add_student(student)
+
+
+def calculate_average_cgpa(manager):
+    if not manager.students:
+        return 0
+    total = sum([float(s.cgpa) for s in manager.students])
+    return total / len(manager.students)
+
+
+def count_students_by_department(manager):
+    result = {}
+    for s in manager.students:
+        if s.department not in result:
+            result[s.department] = 0
+        result[s.department] += 1
+    return result
+
+
+def export_students_to_text(manager):
+    try:
+        with open("students_report.txt", "w") as file:
+            for s in manager.students:
+                file.write(f"{s.student_id} {s.name} {s.department} {s.cgpa}\n")
+        print("Exported Successfully")
+    except Exception as e:
+        print("Export Failed:", e)
+
+
+# Main Menu
+
+def main_menu():
+    manager = StudentManager()
+
+    while True:
+        print("\n===== Student Management System =====")
+        print("1. Add Student")
+        print("2. Delete Student")
+        print("3. Update Student")
+        print("4. Search Student")
+        print("5. List All Students")
+        print("6. Filter By Department")
+        print("7. Filter By CGPA")
+        print("8. Generate Dummy Students")
+        print("9. Show Average CGPA")
+        print("10. Department Count Report")
+        print("11. Export Students Report")
+        print("0. Exit")
+
+        choice = input("Enter choice: ")
+
+        if choice == '1':
+            add_student_cli(manager)
+        elif choice == '2':
+            delete_student_cli(manager)
+        elif choice == '3':
+            update_student_cli(manager)
+        elif choice == '4':
+            search_student_cli(manager)
+        elif choice == '5':
+            display_all_students(manager.list_students())
+        elif choice == '6':
+            filter_department_cli(manager)
+        elif choice == '7':
+            filter_cgpa_cli(manager)
+        elif choice == '8':
+            generate_dummy_students(manager)
+        elif choice == '9':
+            print("Average CGPA:", calculate_average_cgpa(manager))
+        elif choice == '10':
+            print(count_students_by_department(manager))
+        elif choice == '11':
+            export_students_to_text(manager)
+        elif choice == '0':
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid choice")
+
+
+if __name__ == "__main__":
+    main_menu()
